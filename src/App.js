@@ -54,6 +54,16 @@ function App() {
       setIsHost(false);
     });
 
+    socket.on('game_ended', (data) => {
+      console.log(`Game ${data.game_code} has ended.`);
+      setCurrentGame(null);
+      setGameCode('');
+      setPlayerName('');
+      setPlayerSid(null);
+      setIsHost(false);
+      alert(`Game ${data.game_code} has ended.`);
+    });
+
     return () => {
       socket.off('connect');
       socket.off('game_created');
@@ -61,6 +71,7 @@ function App() {
       socket.off('game_state');
       socket.off('error');
       socket.off('disconnect');
+      socket.off('game_ended');
     };
   }, []);
 
@@ -140,6 +151,14 @@ function App() {
     }
   };
 
+  const handleEndGame = () => {
+    if (currentGame && isHost) {
+      if (window.confirm('Are you sure you want to end this game for all players?')) {
+        socket.emit('end_game', { game_code: currentGame.game_code });
+      }
+    }
+  };
+
 
   return (
     <div className="App">
@@ -169,6 +188,7 @@ function App() {
           handleAssignPlayerToTeam={handleAssignPlayerToTeam}
           handleAdjustTeamPoints={handleAdjustTeamPoints}
           handleUpdateSettings={handleUpdateSettings}
+          handleEndGame={handleEndGame}
         />
       )}
     </div>

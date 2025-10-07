@@ -5,18 +5,18 @@ function PlayerList({ players, host_sid, isHost, teams_enabled, handleRenamePlay
     <div className="players-list">
       <h3>Players:</h3>
       <ul>
-        {players && Object.entries(players).filter(([sid, player]) => sid !== host_sid).map(([sid, player]) => (
-          <li key={sid}>
+        {players && players.filter(player => player.sid !== host_sid).map((player) => (
+          <li key={player.sid}>
             {player.name} {player.team ? `(Team: ${player.team})` : ''} - Points: {player.points}
             {player.buzzed_at && <span> (Buzzed!)</span>}
             {isHost && (
               <>
-                <button onClick={() => { console.log(`Renaming player ${sid}`); handleRenamePlayer(sid); }}>Rename</button>
-                <button onClick={() => { console.log(`Removing player ${sid}`); handleRemovePlayer(sid); }}>Remove</button>
-                <button onClick={() => { console.log(`Adjusting points for ${sid}: +1`); handleAdjustPlayerPoints(sid, 1); }}>+1 Pt</button>
-                <button onClick={() => { console.log(`Adjusting points for ${sid}: -1`); handleAdjustPlayerPoints(sid, -1); }}>-1 Pt</button>
+                <button onClick={() => { console.log(`Renaming player ${player.sid}`); handleRenamePlayer(player.sid); }}>Rename</button>
+                <button onClick={() => { console.log(`Removing player ${player.sid}`); handleRemovePlayer(player.sid); }}>Remove</button>
+                <button onClick={() => { console.log(`Adjusting points for ${player.sid}: +1`); handleAdjustPlayerPoints(player.sid, 1); }}>+1 Pt</button>
+                <button onClick={() => { console.log(`Adjusting points for ${player.sid}: -1`); handleAdjustPlayerPoints(player.sid, -1); }}>-1 Pt</button>
                 {teams_enabled && (
-                  <button onClick={() => { console.log(`Assigning team for ${sid}`); handleAssignPlayerToTeam(sid); }}>Assign Team</button>
+                  <button onClick={() => { console.log(`Assigning team for ${player.sid}`); handleAssignPlayerToTeam(player.sid); }}>Assign Team</button>
                 )}
               </>
             )}

@@ -14,6 +14,7 @@ function GameContainer({
   handleBuzz,
   handleResetBuzzers,
   handleToggleLock,
+  handleEndGame,
   handleRemovePlayer,
   handleRenamePlayer,
   handleAdjustPlayerPoints,
@@ -46,6 +47,7 @@ function GameContainer({
           locked={locked}
           handleResetBuzzers={handleResetBuzzers}
           handleToggleLock={handleToggleLock}
+          handleEndGame={handleEndGame}
         />
       )}
 
