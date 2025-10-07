@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import io from 'socket.io-client';
 import './App.css';
 
+// Import new components
+import Lobby from './components/Lobby';
+import GameContainer from './components/GameContainer';
+
 const socket = io('http://localhost:5000'); // Connect to your Flask-SocketIO backend
 
 function App() {
@@ -10,33 +14,6 @@ function App() {
   const [currentGame, setCurrentGame] = useState(null); // Stores the current game state
   const [playerSid, setPlayerSid] = useState(null); // Stores the current player's SID
   const [isHost, setIsHost] = useState(false); // Stores whether the current player is the host
-  const [displayTimerValue, setDisplayTimerValue] = useState(0); // For smooth client-side timer display
-
-  useEffect(() => {
-    if (currentGame && currentGame.timer_enabled) {
-      setDisplayTimerValue(currentGame.current_timer_value);
-    }
-  }, [currentGame?.current_timer_value, currentGame?.timer_enabled]);
-
-  useEffect(() => {
-    let timerInterval;
-    if (currentGame && currentGame.timer_enabled && currentGame.timer_running) {
-      timerInterval = setInterval(() => {
-        setDisplayTimerValue(prevValue => {
-          if (prevValue <= 1) { // Stop at 0
-            clearInterval(timerInterval);
-            return 0;
-          }
-          return prevValue - 1;
-        });
-      }, 1000);
-    } else if (timerInterval) {
-      clearInterval(timerInterval);
-    }
-
-    return () => clearInterval(timerInterval);
-  }, [currentGame?.timer_running, currentGame?.timer_enabled]);
-
 
   useEffect(() => {
     socket.on('connect', () => {
@@ -135,8 +112,12 @@ function App() {
   };
 
   const handleAdjustPlayerPoints = (sid, points) => {
+    console.log(`App.js: handleAdjustPlayerPoints called for SID: ${sid}, Points: ${points}`);
     if (currentGame) {
       socket.emit('adjust_player_points', { game_code: currentGame.game_code, player_sid: sid, points: points });
+      console.log(`App.js: Emitted 'adjust_player_points' for game ${currentGame.game_code}, player ${sid}, points ${points}`);
+    } else {
+      console.log('App.js: currentGame is null, cannot adjust points.');
     }
   };
 
@@ -165,169 +146,30 @@ function App() {
       <h1>Buzzin' Clone</h1>
 
       {!currentGame ? (
-        <div className="lobby">
-          <input
-            type="text"
-            placeholder="Your Name"
-            value={playerName}
-            onChange={(e) => setPlayerName(e.target.value)}
-          />
-          <button onClick={handleCreateGame}>Create Game</button>
-          <hr />
-          <input
-            type="text"
-            placeholder="Game Code"
-            value={gameCode}
-            onChange={(e) => setGameCode(e.target.value.toUpperCase())}
-          />
-          <button onClick={handleJoinGame}>Join Game</button>
-        </div>
+        <Lobby
+          gameCode={gameCode}
+          setGameCode={setGameCode}
+          playerName={playerName}
+          setPlayerName={setPlayerName}
+          handleCreateGame={handleCreateGame}
+          handleJoinGame={handleJoinGame}
+        />
       ) : (
-        <div className="game">
-          <h2>Game Code: {currentGame.game_code}</h2>
-          <h3>Your Name: {playerName} (SID: {playerSid}) {isHost ? "(Host)" : ""}</h3>
-          {isHost && currentGame.host_name && <p>Game Host: {currentGame.host_name}</p>}
-
-          <button
-            onClick={handleBuzz}
-            disabled={
-              isHost ||
-              currentGame.locked ||
-              currentGame.buzz_order.includes(playerSid) ||
-              (currentGame.timer_enabled && displayTimerValue === 0)
-            }
-          >
-            Buzz In!
-          </button>
-
-          {isHost && (
-            <div className="admin-controls">
-              <button onClick={handleResetBuzzers}>Reset ALL Buzzers</button>
-              <button onClick={handleToggleLock}>
-                {currentGame.locked ? 'Unlock Buzzers' : 'Lock Buzzers'}
-              </button>
-            </div>
-          )}
-
-          <div className="players-list">
-            <h3>Players:</h3>
-            <ul>
-              {currentGame.players && Object.entries(currentGame.players).filter(([sid, player]) => sid !== currentGame.host_sid).map(([sid, player]) => (
-                <li key={sid}>
-                  {player.name} {player.team ? `(Team: ${player.team})` : ''} - Points: {player.points}
-                  {player.buzzed_at && <span> (Buzzed!)</span>}
-                  {isHost && (
-                    <>
-                      <button onClick={() => handleRenamePlayer(sid)}>Rename</button>
-                      <button onClick={() => handleRemovePlayer(sid)}>Remove</button>
-                      <button onClick={() => handleAdjustPlayerPoints(sid, 1)}>+1 Pt</button>
-                      <button onClick={() => handleAdjustPlayerPoints(sid, -1)}>-1 Pt</button>
-                      {currentGame.settings.teams_enabled && (
-                        <button onClick={() => handleAssignPlayerToTeam(sid)}>Assign Team</button>
-                      )}
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="buzz-order">
-            <h3>Buzz Order:</h3>
-            <ol>
-              {currentGame.buzz_order.map((player, index) => (
-                <li key={player.sid}>{player.name}</li>
-              ))}
-            </ol>
-          </div>
-
-          {currentGame.settings.teams_enabled && (
-            <div className="teams-list">
-              <h3>Teams:</h3>
-              <ul>
-                {currentGame.teams && Object.entries(currentGame.teams).map(([teamName, team]) => (
-                  <li key={teamName}>
-                    {teamName} - Points: {team.points}
-                    {isHost && (
-                      <>
-                        <button onClick={() => handleAdjustTeamPoints(teamName, 1)}>+1 Pt</button>
-                        <button onClick={() => handleAdjustTeamPoints(teamName, -1)}>-1 Pt</button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {isHost && (
-            <div className="settings">
-              <h3>Settings:</h3>
-              <label>
-                Enable Teams:
-                <input
-                  type="checkbox"
-                  checked={currentGame.settings.teams_enabled}
-                  onChange={(e) => handleUpdateSettings({ teams_enabled: e.target.checked })}
-                />
-              </label>
-              <label>
-                Early Buzz Penalty:
-                <input
-                  type="checkbox"
-                  checked={currentGame.settings.early_buzz_penalty}
-                  onChange={(e) => handleUpdateSettings({ early_buzz_penalty: e.target.checked })}
-                />
-              </label>
-              <label>
-                Sound Enabled:
-                <input
-                  type="checkbox"
-                  checked={currentGame.settings.sound_enabled}
-                  onChange={(e) => handleUpdateSettings({ sound_enabled: e.target.checked })}
-                />
-              </label>
-              <label>
-                Points Enabled:
-                <input
-                  type="checkbox"
-                  checked={currentGame.settings.points_enabled}
-                  onChange={(e) => handleUpdateSettings({ points_enabled: e.target.checked })}
-                />
-              </label>
-              {/* New Timer Setting */}
-              <label>
-                Enable Timer:
-                <input
-                  type="checkbox"
-                  checked={currentGame.settings.timer_enabled}
-                  onChange={(e) => handleUpdateSettings({ timer_enabled: e.target.checked })}
-                />
-              </label>
-            </div>
-          )}
-
-          {/* Timer UI - Visible to all if enabled, interactive for host */}
-          {currentGame.settings.timer_enabled && (
-            <div className="timer-controls">
-              <h3>Timer:</h3>
-              {isHost ? (
-                <>
-                  <input
-                    type="number"
-                    value={currentGame.timer_duration}
-                    onChange={(e) => socket.emit('set_timer_duration', { game_code: currentGame.game_code, duration: parseInt(e.target.value) || 0 })}
-                    min="0"
-                  />
-                  <button onClick={() => socket.emit('start_timer', { game_code: currentGame.game_code })} disabled={currentGame.timer_running}>Start</button>
-                  <button onClick={() => socket.emit('pause_timer', { game_code: currentGame.game_code })} disabled={!currentGame.timer_running}>Pause</button>
-                  <button onClick={() => socket.emit('reset_timer', { game_code: currentGame.game_code })}>Reset</button>
-                </>
-              ) : null}
-              <p>Time Remaining: {displayTimerValue}s</p>
-            </div>
-          )}
-        </div>
+        <GameContainer
+          currentGame={currentGame}
+          playerSid={playerSid}
+          isHost={isHost}
+          socket={socket}
+          handleBuzz={handleBuzz}
+          handleResetBuzzers={handleResetBuzzers}
+          handleToggleLock={handleToggleLock}
+          handleRemovePlayer={handleRemovePlayer}
+          handleRenamePlayer={handleRenamePlayer}
+          handleAdjustPlayerPoints={handleAdjustPlayerPoints}
+          handleAssignPlayerToTeam={handleAssignPlayerToTeam}
+          handleAdjustTeamPoints={handleAdjustTeamPoints}
+          handleUpdateSettings={handleUpdateSettings}
+        />
       )}
     </div>
   );
